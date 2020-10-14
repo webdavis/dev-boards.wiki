@@ -104,12 +104,18 @@ device:
 
 ```bash
 $ diskutil list
+/dev/disk2 (external, physical):
+   #:                       TYPE NAME                  SIZE       IDENTIFIER
+   0:     Apple_partition_scheme                      *63.7 GB    disk2
+   1:        Apple_partition_map                       4.1 KB     disk2s1
+   2:                  Apple_HFS                       4.1 MB     disk2s2
 ```
 
 Then unmount it from the system, like so:
 
 ```bash
 $ diskutil unmountDisk /dev/disk2
+Unmount of all volumes on disk2 was successful
 ```
 
 ## Copy the Image using `dd`
