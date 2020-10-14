@@ -31,6 +31,8 @@ Install the `unzip` tool if you don't have it. On Debian-based systems you can u
 $ sudo apt-get install -y unzip
 ```
 
+> On Mac OS X `unzip` comes preinstalled:
+
 Now extract the image from the ZIP file, like so:
 
 ```bash
@@ -118,26 +120,44 @@ $ diskutil unmountDisk /dev/disk2
 Unmount of all volumes on disk2 was successful
 ```
 
-## Copy the Image using `dd`
+## Flash the Image using dd
 
 `dd` comes installed by default on both Linux and Mac OS X.
 
-If you want to see the progress of `dd` while its copying the image to the MicroSD Card,
-then download the `pv` tool, like so:
+Use `dd` to copy the image to the MicroSD Card. Note that it may take `dd` a while to
+finish, depending on how big the image is.
+
+```bash
+$ sudo dd if=raspios_full_armhf_latest.img of=/dev/mmcblk0
+```
+
+Once `dd` finishes copying the image to the USB Drive, make sure your OS didn't remount
+the device. If it did then just unmount it one more time.
+
+## Optionally use pv to view the progress of dd
+
+You can use `pv` to view the progress of `dd` while its flashing the image to the MicroSD
+Card.
+
+#### Installing pv on Linux using apt-get
 
 ```bash
 $ sudo apt-get install -y pv
 ```
 
-Then run use `dd` to copy the image to the MicroSD Card. Note that it may take `dd` a while
-to finish, depending on how big the image is.
+#### Installing pv on Mac OS X using Homebrew
 
 ```bash
-$ pv raspios_full_armhf_latest.img | sudo dd of=/dev/mmcblk0
+$ brew install pv
 ```
 
-Once `dd` finishes copying the image to the MicroSD Card, make sure your OS didn't remount
-the device. If it did then just unmount it one more time.
+#### Flash the image
+
+Use `pv` to view the progress of the copy, like so:
+
+```bash
+$ pv -a -t raspios_full_armhf_latest.img | sudo dd of=/dev/mmcblk0
+```
 
 ## Booting
 

@@ -2,7 +2,7 @@ As of **September 2020**, USB msd boot for the Raspberry Pi 4B is out of beta! T
 that you can now boot from a device attached via one of the Raspberry Pi 4's USB 3.0
 ports, for increased performance across various benchmarks.
 
-## Updating the Firmware
+# Updating the Firmware
 
 USB msd (mass storage device) boot is available for the Raspberry Pi 4B for the 2020-09-03
 and later bootloader version. This means that USB boot is being shipped to the default
@@ -12,7 +12,7 @@ upgrade while booting via a MicroSD card.
 
 Let's get to it!
 
-### Boot from a MicroSD Card
+## Boot from a MicroSD Card
 
 For instructions on booting via a MicroSD Card, check out the
 [Booting a Raspberry Pi 4B from a MicroSD Card](Booting-a-Raspberry-Pi-4B-from-a-MicroSD-Card)
@@ -25,7 +25,7 @@ should begin booting.
 Once the Raspberry Pi has booted up, login via the default username `pi`, and password
 `raspberry`.
 
-### Upgrade the System and Bootloader
+## Upgrade the System and Bootloader
 
 Run the following command:
 
@@ -35,7 +35,7 @@ sudo apt-get update && sudo apt-get full-upgrade -y
 
 > This may take a while...
 
-### Verify the Firmware is Up to Date
+## Verify the Firmware is Up to Date
 
 To verify that the Pi's firmware is up to date, run the following command:
 
@@ -63,7 +63,7 @@ If they don't match then run the following command to update the bootloader:
 $ sudo rpi-eeprom-update -a
 ```
 
-### Reboot the Pi
+## Reboot the Pi
 
 For the changes to take effect, the Pi needs to be rebooted.
 
@@ -74,14 +74,14 @@ $ sudo reboot
 If it reboots normally then everything should be good. Time to boot from a USB device!
 
 
-## Flashing an Image to the USB Drive
+# Flashing an Image to the USB Drive
 
 It's important to note that as of the time of this writing, the only OS that supports
 booting from a USB drive on the Raspberry Pi 4B is Raspberry Pi OS. So if you want to use
 an alternative Raspberry Pi compatible OS, consult the distros documentation first to make
 sure that it supports USB boot on the Raspberry Pi 4B.
 
-### Download the OS image
+## Download the OS image
 
 Go to [Raspberry Pi OS downloads page](https://www.raspberrypi.org/downloads/raspberry-pi-os/),
 right click the **Download ZIP** button and copy the link address. In my case
@@ -100,7 +100,7 @@ Alternatively, use `wget`:
 $ wget 'https://downloads.raspberrypi.org/raspios_full_armhf_latest' -O 'raspios_full_armhf_latest.zip'
 ```
 
-### Extract the IMG file
+## Extract the IMG file
 
 Install the `unzip` tool if you don't have it. On Debian-based systems you can use
 `apt-get`:
@@ -109,13 +109,15 @@ Install the `unzip` tool if you don't have it. On Debian-based systems you can u
 $ sudo apt-get install -y unzip
 ```
 
+> On Mac OS X `unzip` comes preinstalled:
+
 Now extract the image from the ZIP file, like so:
 
 ```bash
 $ unzip raspios_full_armhf_latest.zip 
 ```
 
-### Unmounting the USB Drive to Prevent Filesystem Corruption
+## Unmounting the USB Drive to Prevent Filesystem Corruption
 
 Since this guide uses `dd` to copy the OS image to the USB Drive, the filesystem on the
 USB Drive needs to be unmounted prior to copying the OS image to it. This is because `dd`
@@ -171,45 +173,67 @@ $ diskutil unmountDisk /dev/disk2
 Unmount of all volumes on disk2 was successful
 ```
 
-### Copy the Image using `dd`
+## Flash the Image using dd
 
 `dd` comes installed by default on both Linux and Mac OS X.
 
-If you want to see the progress of `dd` while its copying the image to the USB Drive,
-then download the `pv` tool, like so:
+Use `dd` to copy the image to the MicroSD Card. Note that it may take `dd` a while to
+finish, depending on how big the image is.
 
 ```bash
-$ sudo apt-get install -y pv
-```
-
-Then run use `dd` to copy the image to the USB Drive. Note that it may take `dd` a while
-to finish, depending on how big the image is.
-
-```bash
-$ pv raspios_full_armhf_latest.img | sudo dd of=/dev/sda
+$ sudo dd if=raspios_full_armhf_latest.img of=/dev/mmcblk0
 ```
 
 Once `dd` finishes copying the image to the USB Drive, make sure your OS didn't remount
 the device. If it did then just unmount it one more time.
 
-### Booting
+## Optionally use pv to view the progress of dd
+
+You can use `pv` to view the progress of `dd` while its flashing the image to the MicroSD
+Card.
+
+#### Installing pv on Linux
+
+You can install `pv` using `apt-get`:
+
+```bash
+$ sudo apt-get install -y pv
+```
+
+#### Installing pv on Mac OS X
+
+You can install `pv` using Homebrew:
+
+```bash
+$ brew install pv
+```
+
+Use `pv` to view the progress of the copy, like so:
+
+#### Flash the image
+
+```bash
+$ pv -a -t raspios_full_armhf_latest.img | sudo dd of=/dev/mmcblk0
+```
+
+## Booting
 
 Now disconnect the USB Drive from your computer, plug it into your Raspberry Pi's USB 3.0
 port and connect a power supply to your Pi. It should boot right up. Consult the [Boot
 Issues](Booting-a-Raspberry-Pi-4B-from-USB-Attached-Storage#boot-issues) section if it
 doesn't.
 
-## Boot Issues
+# Boot Issues
 
 If your Raspberry Pi 4B doesn't boot successfully, there could be a number of culprits.
 You'll have to investigate! I've listed some of the issues that I've had, here.
 
-### Corrupted Filesystem
+## Corrupted Filesystem
 
 If it doesn't boot successfully then go back and recopy the OS image to your USB Drive,
 **making sure to unmounted the filesystem** prior to doing so.
 
-### The USB device is not Getting Enough Power
+## The USB device is not Getting Enough Power
 
 This issue is more likely if you are booting from a NVMe SSD via a USB 3.0 to NVMe M.2 SSD
 Adapter. If that's the case then you may need to use an external power source to power the
