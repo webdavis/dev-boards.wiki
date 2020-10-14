@@ -138,10 +138,13 @@ sda2                            ext4        rootfs 2887d26c-6ae7-449d-9701-c5a40
 
 Some Linux distros automatically install auto-mounting software that will mount your boot
 device as soon as it's recognized by `udev`. If that's the case for your OS then you will
-need to manually unmount the USB Drive, like so:
+need to manually unmount the USB Drive partitions, like so:
 
 ```bash
 $ udisksctl unmount -b /dev/sda1
+Unmounted /dev/sda1.
+$ udisksctl unmount -b /dev/sda2
+Unmounted /dev/sda2.
 ```
 
 > In fact, just to be safe, it's good to be paranoid here and run this command regardless.
