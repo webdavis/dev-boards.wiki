@@ -6,7 +6,7 @@ Welcome to the dev-boards wiki!
 - [Raspberry Pi Zero W](About-my-Raspberry-Pi-Zero-W)
 - [Raspberry Pi 3B+](About-my-Raspberry-Pi-3B+)
 
-## Preconfig
+## Preconfiguration
 
 Dev boards usually require some preconfiguration before being able to experiment with
 them. I try to automate as much of this as I can; but hardware can be tricky, so I
