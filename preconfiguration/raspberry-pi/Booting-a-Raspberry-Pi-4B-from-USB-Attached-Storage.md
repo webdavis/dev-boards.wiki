@@ -133,9 +133,10 @@ the USB Drive listed:
 
 ```bash
 $ lsblk -fs
-sda1                            vfat        boot   4AD7-B4D5
+sda1             vfat       boot   4AD7-B4D5
 └─sda
-sda2                            ext4        rootfs 2887d26c-6ae7-449d-9701-c5a4018755b0
+sda2             ext4       rootfs 2887d26c-6ae7-449d-9701-c5a4018755b0
+└─sda
 ```
 
 Some Linux distros automatically install auto-mounting software that will mount your boot
@@ -213,7 +214,7 @@ Use `pv` to view the progress of the copy, like so:
 #### Flash the image
 
 ```bash
-$ pv -a -t raspios_full_armhf_latest.img | sudo dd of=/dev/mmcblk0
+$ pv raspios_full_armhf_latest.img | sudo dd of=/dev/mmcblk0
 ```
 
 ## Booting

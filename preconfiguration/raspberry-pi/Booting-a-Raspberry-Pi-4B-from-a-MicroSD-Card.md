@@ -80,9 +80,10 @@ the MicroSD Card listed:
 
 ```bash
 $ lsblk -fs
-mmcblk0p1                            vfat        boot   4AD7-B4D5
+mmcblk0p1        vfat       boot   4AD7-B4D5
 └─mmcblk0
-mmcblk0p2                            ext4        rootfs 2887d26c-6ae7-449d-9701-c5a4018755b0
+mmcblk0p2        ext4       rootfs 2887d26c-6ae7-449d-9701-c5a4018755b0
+└─mmcblk0
 ```
 
 Some Linux distros automatically install auto-mounting software that will mount your boot
@@ -156,7 +157,7 @@ $ brew install pv
 Use `pv` to view the progress of the copy, like so:
 
 ```bash
-$ pv -a -t raspios_full_armhf_latest.img | sudo dd of=/dev/mmcblk0
+$ pv raspios_full_armhf_latest.img | sudo dd of=/dev/mmcblk0
 ```
 
 ## Booting
