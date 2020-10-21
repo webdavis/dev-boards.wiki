@@ -3,7 +3,7 @@ the steps taken here as a default configuration for my Pi's.
 
 > **Heads up!**  
 > This guide assumes you already have an installation medium with a Raspberry Pi
-> compatible OS flashed to it. If you don't then create on using the [Booting a Raspberry
+> compatible OS flashed to it. If you don't then create one using the [Booting a Raspberry
 > Pi 4B from a MicroSD Card](Booting-a-Raspberry-Pi-4B-from-a-MicroSD-Card) guide before
 > moving on.
 
@@ -207,39 +207,46 @@ ChallengeResponseAuthentication yes
 
 If you are only going to use the Pi on a LAN that you are familiar with, then it may be
 worth it to set a static IP address so that you can easily find it on the network. To do
-this you can add your settings to the `/etc/netplan/01-network-manager-all.yaml` file.
-
-`netplan` supports to many configuration options to cover here. If you want to understand
-it then run `man netplan` and read through the doc.
+this you can add your settings to the `/etc/network/interfaces` file.
 
 I generally use a configuration similar to the following:
 
-```yaml
-network:
-  version: 2
-  # Only networkd can render on-link routes and routing policies.
-  renderer: networkd
-  ethernets:
-    eth0:
-      dhcp4: no
-      dhcp6: no
-      addresses: [10.0.0.120/24]
-      gateway4: 10.0.0.1
-      # gateway6: "2001:1::2"
-      nameservers:
-	addresses: [8.8.8.8,8.8.4.4]
-  wifis:
-    all-wlans:
-      dhcp4: no
-      dhcp6: no
-      addresses: [10.0.0.120/24]
-      gateway4: 10.0.0.1
-      # gateway6: "2001:1::2"
-      nameservers:
-	addresses: [8.8.8.8,8.8.4.4]
-      access-points:
-        "network_ssid_name":
-          password: "**********"
+```conf
+# This file describes the network interfaces available on your system
+# and how to activate them. For more information, see interfaces(5).
+
+source /etc/network/interfaces.d/*
+
+# The loopback network interface
+auto lo
+iface lo inet loopback
+
+##
+# This Raspberry Pi has the following network interfaces:
+#
+# - eth0: The ethernet port directly attached to the PCB.
+# - wlan0: The WiFi card soldered onto the PCB.
+#
+# Run the following command to list the available interfaces of the device:
+#
+#   $ ls /sys/class/net/
+##
+
+# The WiFi connection for WLAN connectivity.
+auto wlan0
+iface wlan0 inet static
+    address 10.0.0.143/24
+    netmask 255.255.255.0
+    gateway 10.0.0.1
+    dns-nameservers 8.8.8.8 8.8.4.4
+
+# The ethernet connection for LAN connectivity.
+auto eth0
+iface eth0 inet static
+    address 10.0.0.142/24
+    netmask 255.255.255.0
+    gateway 10.0.0.1
+    dns-nameservers 8.8.8.8 8.8.4.4
 ```
 
 ## Enable the UART
