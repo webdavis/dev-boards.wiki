@@ -7,6 +7,4 @@ Welcome to part of this wiki about preconfiguring Raspberry Pi's!
 
 ## Operating System Configuration
 
-- [Getting Raspberry Pi OS Lite Network Ready](Getting-Raspberry-Pi-OS-Lite-Network-Ready)
-
-
+- [Raspberry Pi OS Base Configuration](Raspberry-Pi-OS-Base-Configuration)
