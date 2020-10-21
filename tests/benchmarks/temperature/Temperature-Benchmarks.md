@@ -1,6 +1,6 @@
 This document tracks temperature benchmarks I've gotten from stress testing devices.
 
-# CPU Stress Temperature Benchmarks
+# CPU Temperature Stress Test
 
 | Cooling Solution       | Min Temp (&deg;C) | Max Temp (&deg;C) | Logs                                                                           |
 |:-----------------------|:------------------|:------------------|:-------------------------------------------------------------------------------|
