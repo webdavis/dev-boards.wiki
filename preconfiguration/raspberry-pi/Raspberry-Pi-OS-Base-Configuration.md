@@ -164,45 +164,6 @@ directory. Go ahead and create it.
 $ touch /media/user/boot/ssh
 ```
 
-### Copy over your SSH Public Key
-
-This is a great opportunity to copy over your SSH public key so that you don't have to
-insecurely connect to SSH using a password.
-
-First mount the `rootfs` filesystem contained on the second partition:
-
-```bash
-$ udisksctl mount -b /dev/mmcblk0p2
-```
-
-Run the following command to copy your public key from your host system to the `rootfs`
-filesystem:
-
-```bash
-$ rsync --archive --chown=root:root ~/.ssh/id_rsa.pub /media/user/rootfs/usr/local/etc/
-```
-
-### Configure SSH Server
-
-Set the contents of `/media/user/rootfs/etc/ssh/sshd_config` to the following:
-
-```conf
-Port 6040
-LogLevel VERBOSE
-PasswordAuthentication no
-ChallengeResponseAuthentication no
-PubkeyAuthentication yes
-```
-
-### Disable SSH PasswordAuthentication, and Enable ChallengeResponseAuthentication
-
-Edit the `/media/user/rootfs/etc/ssh/sshd_config` file so the following options are set:
-
-```conf
-PasswordAuthentication no
-ChallengeResponseAuthentication yes
-```
-
 ### Optionally Set a Static IP Address
 
 If you are only going to use the Pi on a LAN that you are familiar with, then it may be
@@ -266,17 +227,30 @@ other models, consult the documentation: https://www.raspberrypi.org/documentati
 
 # Time to Boot
 
-Unmount the filesystem:
+Unmount the boot paritition.
 
 ```bash
 $ udisksctl unmount -b /dev/mmcblk0p1
 Unmounted /dev/mmcblk0p1.
-$ udisksctl unmount -b /dev/mmcblk0p2
-Unmounted /dev/mmcblk0p2.
 ```
 
-The rest of the steps in this guide require that the Pi is booted and that **you are logged
-into it**.
+Insert the installation medium (e.g. MicroSD card) with Raspberry Pi OS on it into the Pi
+and power it on.
+
+Remember that we enabled SSH, so you can log into the Raspberry Pi OS using SSH. However,
+in order to do this, you need to know the IP address of the Pi on your LAN. You can either
+find the IP by logging into your router, or if you set a static IP then you can use
+whatever you set it to. I'll assume you set a static IP.
+
+From another machine on your LAN, run the following command to login using SSH:
+
+```bash
+$ ssh pi@10.0.0.143
+```
+
+> **Attention!**  
+> The rest of the steps in this guide require that the Pi is booted and that _you are
+> logged into it_.
 
 # Change the Default User Account
 
@@ -316,15 +290,25 @@ can enable it by assigning it a password, like so:
 $ sudo passwd root
 ```
 
-Choose a secure password for `root` and store it somewhere.
+Create a secure password for `root` and store it somewhere.
 
-Logout:
+You will need to logout and log back in as `root`. In order for you to be able to do this, you will need to permit SSH `root` login. To enable it change the `PermitRootLogin` option to `yes` in the `/etc/ssh/sshd_config` file.
+
+```conf
+PermitRootLogin yes
+```
+
+Restart the SSH service, and you will get kicked off the Pi.
 
 ```bash
-$ logout
+$ sudo systemctl restart ssh.service
 ```
 
 Now log back in as `root` using the password you just created.
+
+```bash
+$ ssh root@10.0.0.143
+```
 
 ### Rename the Default User Account
 
@@ -346,30 +330,6 @@ directory to the new users home directory by running this command:
 
 ```bash
 $ usermod -m -d /home/user user
-```
-
-### Create the sshusers Group
-
-I find that it's easier to manage who is allowed to connect to my machines using a
-dedicated `sshusers` group and the `AllowGroups` option in the `/etc/ssh/sshd_config`
-file.
-
-First create the group:
-
-```bash
-$ groupadd sshusers
-```
-
-Then add the newly created user to this group:
-
-```bash
-$ usermod -a -G sshusers user
-```
-
-Add the following option to the end of the `/etc/ssh/sshd_config` file:
-
-```conf
-AllowGroups sshusers
 ```
 
 ### Setup the Hostname
@@ -407,11 +367,7 @@ Now logout and log back in to the new user account.
 ```bash
 root@raspberrypi:~$ logout
 
-Raspbian GNU/Linux 10 raspberrypi ttyS0
-
-raspberrypi login: user
-Password: ********
-user@newhostname:~$
+$ ssh user@10.0.0.143
 ```
 
 ### Change the Default Password
@@ -425,10 +381,91 @@ Current password: raspberry
 New password: **********
 Retype new password: **********
 passwd: password updated successfully
-user@newhostname:~$
 ```
 
-### Authorize the user for no password sudo access
+# Secure the SSH Connection
+
+It's risky to login over SSH using a password. It's more secure to authenticate using an
+SSH key pair. In this section you will be setting up a secure SSH connection.
+
+Create the `~/.ssh` directory.
+
+```bash
+$ mkdir ~/.ssh
+```
+
+Logout of your SSH connection.
+
+```bash
+$ logout
+```
+
+### Copy over your SSH Public Key
+
+Run the following command to copy your public key from your machine to the Pi.
+
+```bash
+$ scp ~/.ssh/id_rsa.pub user@10.0.0.143:~/.ssh/
+```
+
+Then login to the Pi again.
+
+```bash
+$ ssh user@10.0.0.143
+```
+
+### Configure SSH Server
+
+Set the contents of `/etc/ssh/sshd_config` to the following:
+
+```conf
+Port 7888
+LogLevel VERBOSE
+PermitRootLogin no
+PasswordAuthentication no
+ChallengeResponseAuthentication no
+PubkeyAuthentication yes
+```
+
+### Create the sshusers Group
+
+I find that it's easier to manage who is allowed to connect to my machines using a
+dedicated `sshusers` group and the `AllowGroups` option in the `/etc/ssh/sshd_config`
+file.
+
+First create the group:
+
+```bash
+$ sudo groupadd sshusers
+```
+
+Then add your username to this group:
+
+```bash
+$ usermod -a -G sshusers user
+```
+
+Append the following option to the end of the `/etc/ssh/sshd_config` file:
+
+```conf
+AllowGroups sshusers
+```
+
+Restart the SSH service.
+
+```bash
+$ sudo systemctl restart ssh.service
+```
+
+This should have kicked you out of the SSH session.
+
+SSH back into the machine using publickey authentication.
+
+```bash
+$ ssh -i ~/.ssh/id_rsa user@10.0.0.143
+```
+
+# Authorize the user for no password sudo access
 
 Create the file `/etc/sudoers.d/01_sudoers` with the following contents, using the
 following command to initiate the edit:
@@ -905,7 +942,7 @@ Ansible's `become_user` feature requires the `setfactl` command which is provide
 $ sudo apt-get install -y acl
 ```
 
-# Configure GitHub
+# Configure GitHub Authentication
 
 I like to be able to manage my GitHub projects from my Pi at times.
 
