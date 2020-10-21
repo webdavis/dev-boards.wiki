@@ -8,3 +8,7 @@
 
 [Raspberry Pi 4B via USB 3.0](Booting-a-Raspberry-Pi-4B-from-USB-Attached-Storage)  
 [Raspberry Pi 4B via MicroSD](Booting-a-Raspberry-Pi-4B-from-a-MicroSD-Card)  
+
+## Benchmarks
+
+[Raspberry Pi 4B Temperature](Temperature-Benchmarks)
