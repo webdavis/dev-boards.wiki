@@ -2,20 +2,46 @@ This page documents my base configuration for a dev board running Raspberry Pi O
 the steps taken here as a default configuration for my Pi's.
 
 > **Heads up!**  
-> This guide assumes you already have an installation medium with a Raspberry Pi
-> compatible OS flashed to it. If you don't then create one using the [Booting a Raspberry
-> Pi 4B from a MicroSD Card](Booting-a-Raspberry-Pi-4B-from-a-MicroSD-Card) guide before
-> moving on.
+> This guide assumes you already have an installation medium with Raspberry Pi OS flashed
+> to it. Specifically, all of the configuration in this guide was done on Raspberry Pi OS
+> (32-bit) Lite, but these steps should work on any Debian-based Raspberry Pi OS version.
+> If you don't have an installation medium with a Raspberry Pi OS version flashed to it,
+> then I recommend following the steps in my [Booting a Raspberry Pi 4B from a MicroSD
+> Card](Booting-a-Raspberry-Pi-4B-from-a-MicroSD-Card) guide to set one up, before moving
+> on.
 
-# Connect to a WLAN at Boot
+# Preboot
 
-I sometimes take my Pi's on the go, so enabling WiFi is a requirement for me. The steps
-taken in this section should be done prior to booting the Pi.
+The steps taken in this section should be done prior to booting Raspberry Pi OS on the
+Raspberry Pi. Your installation medium (e.g. a MicroSD Card) should be plugged into your
+development computer with Raspberry Pi OS flashed to it. The `boot` partition should be
+mounted on your development computer. If your development computer is a Linux distro, you
+can run the following command to locate the block device that contains the `boot`
+partition.
 
-## Ensure the WLAN Interface is UP at Boot
+```bash
+$ lsblk -fs
+mmcblk0p1        vfat       boot   4AD7-B4D5
+└─mmcblk0
+mmcblk0p2        ext4       rootfs 2887d26c-6ae7-449d-9701-c5a4018755b0
+└─mmcblk0
+```
 
-By default, the `wlan0` interface is DOWN on boot. You may think that it would be as
-simple as turning the interface on, but that's not the case with wireless capable RPi's!
+Now mount the `boot` partition, like so:
+
+```bash
+$ udisksctl mount -b /dev/mmcblk0p1
+Mounted /dev/mmcblk0p1 at /media/user/boot
+```
+
+The partition should be mounted somewhere on your root filesystem. Mine mounted at
+`/media/user/boot`.
+
+## Connecting To The WLAN At Boot
+
+By default, the `wlan0` interface is DOWN on a fresh Raspberry Pi OS installation. You may
+think that it would be as simple as turning the `wlan0` interface on, but that's not the
+case with wireless capable RPi's!
 
 When you try to turn the interface on you get the following error:
 
@@ -59,7 +85,7 @@ WantedBy=multi-user.target
 This service looks for a `/boot/wpa_supplicant.conf` file, copies it to
 `/etc/wpa_supplicant/wpa_supplicant.conf`, and then uses `rfkill` to unblock the wireless card.
 
-### The Automation Friendly Solution
+### The fix
 
 The fix is simple: create a `/boot/wpa_supplicant.conf` file prior to booting the Pi.
 
@@ -100,36 +126,28 @@ bgscan="simple:30:-70:3600"
 
 network={
 	ssid="ssid"
-	psk=2b1d17284c5410ee5eaae7151290e9744af2182b0eb8af20dd4ebb415928f726
+	psk=2b1d17285c5410ed5eabe7151291b9744af3182b0eb8af20cc4edd325928e7a2
 }
 ```
 
-If you haven't already, insert your installation medium (e.g. MicroSD card) containing the
-Raspberry Pi OS image into your computer. Then mount the boot partition. On Linux you can
-use `udisksctl`:
-
-```bash
-$ udisksctl mount -b /dev/mmcblk0p1
-```
-
-Then copy that file to the `/media/user/boot` directory:
+Copy the file to the `/media/user/boot` directory:
 
 ```bash
 $ mv wpa_supplicant.conf /media/user/boot/
 ```
 
 From the `$tmp` directory (that you are currently in), securely erase the
-`wpa_supplicant.conf` file:
+`wpa_supplicant.conf` file.
 
 ```bash
 $ shred --random-source=/dev/urandom --iterations=1 -u "wpa_supplicant.conf"
 $ popd
 ```
 
-### What if your Pi doesn't connect to WiFi?
+### What if your Pi still doesn't connect to WiFi?
 
-You can troubleshoot the `wpa_supplicant` daemon by running it in the foreground with
-debug enabled, like so:
+From a booted Pi, you can troubleshoot the `wpa_supplicant` daemon by running it in the
+foreground with debug enabled.
 
 ```bash
 $ wpa_supplicant -c /etc/wpa_supplicant.conf -iwlan0 -d
@@ -139,8 +157,8 @@ $ wpa_supplicant -c /etc/wpa_supplicant.conf -iwlan0 -d
 
 It's helpful to be able to connect to the Pi using SSH.
 
-On boot Raspberry Pi OS will execute `/lib/systemd/system/sshswitch.service`, which has
-the following contents:
+During the boot process Raspberry Pi OS will execute
+`/lib/systemd/system/sshswitch.service`, which has the following contents:
 
 ```ini
 [Unit]
@@ -156,15 +174,15 @@ ExecStart=/bin/sh -c "systemctl enable --now ssh && rm -f /boot/ssh ; rm -f /boo
 WantedBy=multi-user.target
 ```
 
-This service turns on SSH if a `/boot/ssh` file is detected during boot. Therefore, all
-that's needed to enable SSH at boot time is to create an `ssh` file in the `/boot`
+This service starts SSH if a `/boot/ssh` file is present during boot. Therefore, all
+that's needed to enable SSH during boot is to create an `ssh` file in the `/boot`
 directory. Go ahead and create it.
 
 ```bash
 $ touch /media/user/boot/ssh
 ```
 
-### Optionally Set a Static IP Address
+### Optionally set a static IP address
 
 If you are only going to use the Pi on a LAN that you are familiar with, then it may be
 worth it to set a static IP address so that you can easily find it on the network. To do
@@ -210,22 +228,79 @@ iface eth0 inet static
     dns-nameservers 8.8.8.8 8.8.4.4
 ```
 
-## Enable the UART
+> **Caution!**  
+> Don't just copy and paste the configuration above. Make sure to replace the gateway for
+> each interface with your routers private LAN IP address.
 
-For those times that you don't have an internet connection nor access to a screen with an
-HDMI cable, it's helpful to be able to connect to the Pi using a serial console.
+## Enable The Serial Console
 
-To enable a serial console using UART on the Pi you need to add the `enable_uart=1` option
-to the `/media/user/boot/config.txt` file:
+For those times that you don't have an internet connection, nor access to a monitor with
+an HDMI cable, it's helpful to be able to connect to your Pi using a serial console.
 
-```bash
-$ echo 'enable_uart=1' >> /media/user/boot/config.txt
+Pi's can be configured to host a serial console on one of their UARTs. You can then
+connect to the serial console by interfacing with which ever GPIO pins the UART is present
+on.
+
+But your options for setting up serial console access depends on what Raspberry Pi model
+you are using.
+
+> **Extra Reading!**  
+> Before going any further you may want to consult the Raspberry Pi [UART
+> configuration](https://www.raspberrypi.org/documentation/configuration/uart.md) page,
+> and also read through the `/boot/overlays/README`, to find out what is the best method
+> for your Pi.
+
+The Raspberry Pi models: - 3, 4, and Zero W use the mini UART as their primary UART, and
+PL011 as their secondary UART. You can configure these models to use either of these
+UARTs, and which one you should pick depends on your use case. For the Raspberry Pi 4B you
+have even more UARTs to choose from, and picking the right one can be difficult. This
+[Stack Exchange answer](https://raspberrypi.stackexchange.com/a/107780) is helpful for
+deciding which one to use.
+
+I usually pick which UART I want to use by answering the following question. **"Do I need
+access to bluetooth or not?**
+
+### If bluetooth access IS needed
+
+Then I put the following line in the `media/user/boot/config.txt` file.
+
+```text
+enable_uart=1
 ```
 
-This enables the mini UART on the Raspberry Pi 3B+ and 4B models. To configure the UART on
-other models, consult the documentation: https://www.raspberrypi.org/documentation/configuration/uart.md
+This enables the access to a serial console using the mini UART on GPIO pins 14 (Tx) and
+15 (Rx). The mini UART comes with [reduced functionality](), but is generally fine for a
+serial console connection.
 
-# Time to Boot
+### If bluetooth access is NOT needed
+
+Then I put the following line in the `media/user/boot/config.txt` file.
+
+```text
+enable_uart=1
+```
+
+And once I've booted into Raspberry Pi OS for the first time I remove the line
+`enable_uart=1` in the `/boot/config.txt` file, and put the following line in it instead:
+
+```text
+btoverlay=disable-bt
+```
+
+Then I run the following command to instruct Raspberry Pi OS to not configure the
+Bluetooth Modems:
+
+```bash
+$ sudo systemctl disable hciuart
+```
+
+and reboot for the changes to take effect.
+
+This will switch the PL011 UART from the bluetooth controller to GPIO pins 14 (Tx) and 15
+(Rx), which disables bluetooth on the board. If you don't need bluetooth then it's not a
+big deal and you get a more efficient UART.
+
+## Time To Boot
 
 Unmount the boot paritition.
 
@@ -237,9 +312,15 @@ Unmounted /dev/mmcblk0p1.
 Insert the installation medium (e.g. MicroSD card) with Raspberry Pi OS on it into the Pi
 and power it on.
 
-Remember that we enabled SSH, so you can log into the Raspberry Pi OS using SSH. However,
-in order to do this, you need to know the IP address of the Pi on your LAN. You can either
-find the IP by logging into your router, or if you set a static IP then you can use
+> **Attention!**  
+> That's it for the preboot configuration part of this guide. The rest of the steps in
+> this guide require that the Pi is booted and that _you are logged into it_.
+
+# Login
+
+Remember that we enabled SSH, so you can log into Raspberry Pi OS using SSH. However, in
+order to do this, you need to know the IP address of the Pi interface on your LAN. You can
+either find the IP by logging into your router, or if you set a static IP then you can use
 whatever you set it to. I'll assume you set a static IP.
 
 From another machine on your LAN, run the following command to login using SSH:
@@ -248,11 +329,7 @@ From another machine on your LAN, run the following command to login using SSH:
 $ ssh pi@10.0.0.143
 ```
 
-> **Attention!**  
-> The rest of the steps in this guide require that the Pi is booted and that _you are
-> logged into it_.
-
-# Change the Default User Account
+## Change The Default User Account
 
 Raspberry Pi OS comes with the default user account `pi`, with the password `raspberry`.
 For security reasons it's a good idea to change these.
@@ -278,39 +355,29 @@ SSH is enabled and the default password for the 'pi' user has not been changed.
 This is a security risk - please login as the 'pi' user and type 'passwd' to set a new password.
 ```
 
-### Enable the root Account
+### Enable the root account
 
 It's impossible to rename an account that you are currently logged into. So the easiest
 way to accomplish renaming the user account is by logging into `root`.
 
-But to be able to log into `root`, the `root` account must first be enabled. As such you
-can enable it by assigning it a password, like so:
+But you can't login to the `root` account until you've enabled it. You can enable it by
+assigning it a password, like so:
 
 ```bash
 $ sudo passwd root
+New password: **********
+Retype new password: **********
 ```
 
 Create a secure password for `root` and store it somewhere.
 
-You will need to logout and log back in as `root`. In order for you to be able to do this, you will need to permit SSH `root` login. To enable it change the `PermitRootLogin` option to `yes` in the `/etc/ssh/sshd_config` file.
-
-```conf
-PermitRootLogin yes
-```
-
-Restart the SSH service, and you will get kicked off the Pi.
+Now change to the `root` account using the password you just created.
 
 ```bash
-$ sudo systemctl restart ssh.service
+$ sudo su -
 ```
 
-Now log back in as `root` using the password you just created.
-
-```bash
-$ ssh root@10.0.0.143
-```
-
-### Rename the Default User Account
+### Rename the default user account
 
 The benefit of renaming the default user account (`pi`), instead of creating a new one and
 then deleting `pi`, is that you don't have go reassign the new user account to all of the
@@ -332,50 +399,19 @@ directory to the new users home directory by running this command:
 $ usermod -m -d /home/user user
 ```
 
-### Setup the Hostname
-
-While you're in the root account, change the hostname.
-
-Change the hostname by editing the `/etc/hosts` file to the following contents:
-
-```conf
-127.0.0.1       localhost
-::1             localhost ip6-localhost ip6-loopback
-ff02::1         ip6-allnodes
-ff02::2         ip6-allrouters
-
-127.0.1.1       newhostname.localdomain newhostname
-```
-
-Then run the following command:
+Create the user group and add the new user to it.
 
 ```bash
-$ hostnamectl set-hostname newhostname
+$ groupadd user
+$ usermod -g user user
 ```
 
-Test the change with the `getent` command:
+### Change the default password
+
+Run the following command to change the new user's account password:
 
 ```bash
-$ getent hosts
-127.0.0.1       localhost
-127.0.0.1       localhost ip6-localhost ip6-loopback
-127.0.1.1       newhostname.localdomain newhostname
-```
-
-Now logout and log back in to the new user account.
-
-```bash
-root@raspberrypi:~$ logout
-
-$ ssh user@10.0.0.143
-```
-
-### Change the Default Password
-
-To change the new account's password run the following command:
-
-```bash
-$ passwd
+$ passwd user
 Changing password for user.
 Current password: raspberry
 New password: **********
@@ -383,24 +419,26 @@ Retype new password: **********
 passwd: password updated successfully
 ```
 
-# Secure the SSH Connection
+Now it's time to logout.
+
+```bash
+$ root@raspberry:# logout
+$ user@raspberry:$ logout
+Shared connection to 10.0.0.143 closed.
+```
+
+## Secure The SSH Connection
 
 It's risky to login over SSH using a password. It's more secure to authenticate using an
 SSH key pair. In this section you will be setting up a secure SSH connection.
 
-Create the `~/.ssh` directory.
+### Copy over your SSH public key
+
+First create the `~/.ssh` directory.
 
 ```bash
-$ mkdir ~/.ssh
+$ ssh user@10.0.0.143 mkdir ~/.ssh
 ```
-
-Logout of your SSH connection.
-
-```bash
-$ logout
-```
-
-### Copy over your SSH Public Key
 
 Run the following command to copy your public key from your machine to the Pi.
 
@@ -427,7 +465,7 @@ ChallengeResponseAuthentication no
 PubkeyAuthentication yes
 ```
 
-### Create the sshusers Group
+### Create the sshusers group
 
 I find that it's easier to manage who is allowed to connect to my machines using a
 dedicated `sshusers` group and the `AllowGroups` option in the `/etc/ssh/sshd_config`
@@ -465,7 +503,7 @@ SSH back into the machine using publickey authentication.
 $ ssh -i ~/.ssh/id_rsa user@10.0.0.143
 ```
 
-# Authorize the user for no password sudo access
+## Authorize The User For No Password sudo Access
 
 Create the file `/etc/sudoers.d/01_sudoers` with the following contents, using the
 following command to initiate the edit:
@@ -488,7 +526,35 @@ Defaults:user !authenticate
 Defaults insults
 ```
 
-# Install the Latest Upgrades
+## Setup The Hostname
+
+Change the hostname. by editing the `/etc/hosts` file to the following contents:
+
+```conf
+127.0.0.1       localhost
+::1             localhost ip6-localhost ip6-loopback
+ff02::1         ip6-allnodes
+ff02::2         ip6-allrouters
+
+127.0.1.1       newhostname.localdomain newhostname
+```
+
+Then run the following command:
+
+```bash
+$ sudo hostnamectl set-hostname newhostname
+```
+
+Test the change with the `getent` command:
+
+```bash
+$ getent hosts
+127.0.0.1       localhost
+127.0.0.1       localhost ip6-localhost ip6-loopback
+127.0.1.1       newhostname.localdomain newhostname
+```
+
+## Install The Latest Upgrades
 
 Update the package repository and install the latest updates for the OS.
 
@@ -496,7 +562,7 @@ Update the package repository and install the latest updates for the OS.
 sudo apt-get update && sudo apt-get upgrade -y
 ```
 
-### Ensure that the Firmware is up to Date
+### Ensure that the firmware is up to date
 
 Run the following command:
 
@@ -507,7 +573,7 @@ sudo apt-get update && sudo apt-get full-upgrade -y
 > **Note**  
 > If the firmware does need to be updated, then this may take a while...
 
-### Verify the Firmware is Up to Date
+### Verify the firmware is up to date
 
 To verify that the Pi's firmware is up to date, run the following command:
 
@@ -535,7 +601,7 @@ If they don't match then run the following command to update the bootloader:
 $ sudo rpi-eeprom-update -a
 ```
 
-# Configure some Basic Tooling
+## Configure Some Basic Tooling
 
 There are some basic tools that should be installed on every Pi, regardless of the use case.
 
@@ -543,7 +609,7 @@ There are some basic tools that should be installed on every Pi, regardless of t
 $ sudo apt-get install -y neovim git build-essential
 ```
 
-# Configure a UFW Firewall
+## Configure A UFW firewall
 
 Install UFW:
 
@@ -562,7 +628,7 @@ $ sudo sed -i 's/IPV6=no/IPV6=yes/' /etc/default/ufw
 
 UFW will now be configured to write both IPv4 and IPv6 firewall rules.
 
-### Reverting to the Defaults
+### Reverting to the defaults
 
 If at any point you want to reset UFW to its defaults, then run the following
 command:
@@ -578,7 +644,7 @@ Backing up 'before6.rules' to '/etc/ufw/before6.rules.20201015_205956'
 Backing up 'after6.rules' to '/etc/ufw/after6.rules.20201015_205956'
 ```
 
-### Allow SSH Connections
+### Allow SSH connections
 
 UFW comes with a built in OpenSSH profile.
 
@@ -600,7 +666,7 @@ Then start the OpenSSH profile:
 $ sudo ufw allow "OpenSSH"
 ```
 
-### Fix UFW and iptables-persistent Conflict
+### Fix UFW and iptables-persistent conflict
 
 Sometimes I deploy Docker containers on my Pi's. Docker uses `iptables-persistent` to
 manager the same firewall as UFW. This presents a boot time conflict between the two
@@ -641,7 +707,7 @@ ExecStop=/lib/ufw/ufw-init stop
 WantedBy=multi-user.target
 ```
 
-### Configure Logging
+### Configure logging
 
 Turn on logging and set the logging level to `medium`. This makes it easier to figure out
 what's going on with the firewall:
@@ -658,7 +724,7 @@ $ sudo ufw enable
 Firewall is active and enabled on system startup
 ```
 
-### Check the Status
+### Check the status
 
 Ensure the desired firewall rules are set:
 
@@ -675,7 +741,7 @@ To                         Action      From
 7888/tcp (OpenSSH (v6))    ALLOW IN    Anywhere (v6)
 ```
 
-# Install SSH Security Modules
+## Install SSH Security Modules
 
 Enabling SSH on your device creates a vector of attack and paints your devices as a
 potential target on a network.
@@ -689,9 +755,19 @@ users.
 
 Fail2Ban can stuff this attack vector by automatically banning an attackers network
 address on your `iptables` firewall once that attacker has reached a predefined number of
-failed login attempts.
+failed login attempts when logging in via a password.
 
-### Configure an Email Client for Fail2Ban
+**Why use Fail2Ban if you are using passwordless login?** Given the nature of Fail2Ban,
+that's a reasonable question. Fail2Ban will only jail IPs that attempt to login using a
+password. If your server is using passwordless login then Fail2Ban won't be able to jail
+them. However, good security practice assumes that we humans are prone to making mistakes.
+What if I accidentally setup SSH incorrectly, allowing password authentication? Well then
+I like to have Fail2Ban running for when I fuck up.
+
+But Fail2Ban also cuts down on system log spam, and will intercept login attempts,
+preventing them from spamming the system logs. So I like to run it for that reason, too.
+
+### Configure an email client for Fail2Ban
 
 Fail2Ban has the capability of sending emails to notify you of activity on your computer
 when one of its jails intercepts traffic. Since this is a dev machine I prefer to use
@@ -792,11 +868,11 @@ Restart Fail2Ban:
 $ sudo systemctl restart fail2ban.service
 ```
 
-# System Time
+## System Time
 
 Now it's time to configure the system clock on the Pi.
 
-### Set the Locale
+### Set the locale
 
 Locales are used by `glibc` and other locale-aware programs and libraries for all sorts of
 things. In fact, if you don't set the locale, when you go to set the timezone with
@@ -816,7 +892,7 @@ After editing the file, generate the locale, like so:
 $ sudo locale-gen
 ```
 
-### Change the Timezone
+### Change the timezone
 
 Run the following command to set your timezone:
 
@@ -833,7 +909,7 @@ the Pi's system clock in sync with the other servers on my LAN.
 $ sudo apt-get install -y ntp
 ```
 
-# Configure Auto Upgrades
+## Configure Auto Upgrades
 
 Since the Pi is exposed on the network it should be configured so that the latest
 regular and security upgrades are installed automatically.
@@ -933,7 +1009,7 @@ reverse=false
 save_seen=/var/lib/apt/listchanges.db
 ```
 
-# Install Ansible Stuff
+## Install Ansible Stuff
 
 Ansible's `become_user` feature requires the `setfactl` command which is provided by the
 `acl` utilities package 
@@ -942,7 +1018,7 @@ Ansible's `become_user` feature requires the `setfactl` command which is provide
 $ sudo apt-get install -y acl
 ```
 
-# Configure GitHub Authentication
+## Configure GitHub Authentication
 
 I like to be able to manage my GitHub projects from my Pi at times.
 
@@ -1034,7 +1110,7 @@ From your main dev machine, transfer your GitHub private key to the Pi using `sc
 $ scp ~/.ssh/id_rsa user@10.0.0.20:~/.ssh/
 ```
 
-### Automatically Start ssh-agent
+### Automatically start ssh-agent
 
 SSH into your Pi.
 
@@ -1085,7 +1161,7 @@ Warning: Permanently added 'github.com,140.82.113.4' (RSA) to the list of known 
 Hi user! You've successfully authenticated, but GitHub does not provide shell access.
 ```
 
-# Clean up
+## Clean Up
 
 You've installed alot of stuff. Space on the Pi is precious. Uninstall all of the packages
 that are no longer needed.
