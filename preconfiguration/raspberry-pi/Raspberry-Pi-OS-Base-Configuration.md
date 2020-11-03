@@ -185,8 +185,8 @@ $ touch /media/user/boot/ssh
 ### Optionally set a static IP address
 
 If you are only going to use the Pi on a LAN that you are familiar with, then it may be
-worth it to set a static IP address so that you can easily find it on the network. To do
-this you can add your settings to the `/etc/network/interfaces` file.
+worth it to set a static IP address on your router so that you can easily find the Pi on the network.
+To ensure this happens correctly, you can add these settings to the `/etc/network/interfaces` file.
 
 I generally use a configuration similar to the following:
 
@@ -213,19 +213,11 @@ iface lo inet loopback
 
 # The WiFi connection for WLAN connectivity.
 auto wlan0
-iface wlan0 inet static
-    address 10.0.0.143/24
-    netmask 255.255.255.0
-    gateway 10.0.0.1
-    dns-nameservers 8.8.8.8 8.8.4.4
+iface wlan0 inet dhcp
 
 # The ethernet connection for LAN connectivity.
 auto eth0
-iface eth0 inet static
-    address 10.0.0.142/24
-    netmask 255.255.255.0
-    gateway 10.0.0.1
-    dns-nameservers 8.8.8.8 8.8.4.4
+iface eth0 inet dhcp
 ```
 
 > **Caution!**  
